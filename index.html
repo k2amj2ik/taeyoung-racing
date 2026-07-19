@@ -1,0 +1,841 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>🏎️ 태영이의 레이싱 게임 🏎️</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    height: 100%;
+    font-family: 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif;
+    background: #0f172a;
+    color: #f8fafc;
+    overflow: hidden;
+    user-select: none;
+  }
+  #app {
+    position: relative;
+    width: 100vw;
+    height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .screen {
+    position: absolute;
+    inset: 0;
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    text-align: center;
+  }
+  .screen.active { display: flex; }
+
+  /* ===== 공통 버튼 ===== */
+  .btn {
+    font-family: inherit;
+    font-weight: 800;
+    border: none;
+    border-radius: 18px;
+    padding: 16px 28px;
+    font-size: 20px;
+    color: #fff;
+    cursor: pointer;
+    box-shadow: 0 6px 0 rgba(0,0,0,0.25);
+    transition: transform .08s, box-shadow .08s;
+    margin: 6px;
+  }
+  .btn:active { transform: translateY(4px); box-shadow: 0 2px 0 rgba(0,0,0,0.25); }
+  .btn-green { background: linear-gradient(#22c55e,#16a34a); }
+  .btn-blue  { background: linear-gradient(#3b82f6,#2563eb); }
+  .btn-orange{ background: linear-gradient(#f59e0b,#d97706); }
+  .btn-purple{ background: linear-gradient(#a855f7,#7c3aed); }
+  .btn-gray  { background: linear-gradient(#64748b,#475569); }
+  .btn-pink  { background: linear-gradient(#ec4899,#db2777); }
+  .btn:disabled { opacity: .45; cursor: not-allowed; }
+
+  /* ===== 메뉴 ===== */
+  #screen-menu { background: radial-gradient(circle at 50% 30%, #1e3a8a, #0f172a); }
+  .title {
+    font-size: clamp(34px, 8vw, 64px);
+    font-weight: 900;
+    text-shadow: 0 4px 0 #1e293b, 0 0 24px #38bdf8;
+    margin-bottom: 8px;
+    line-height: 1.15;
+  }
+  .subtitle { font-size: clamp(14px, 3.5vw, 20px); color: #94a3b8; margin-bottom: 30px; }
+  .menu-hint {
+    margin-top: 24px; font-size: 14px; color: #cbd5e1;
+    background: rgba(255,255,255,0.06); padding: 12px 18px; border-radius: 14px; max-width: 420px;
+  }
+
+  /* ===== 차고 ===== */
+  #screen-garage { background: #111827; justify-content: flex-start; padding-top: 16px; overflow-y: auto; }
+  .topbar {
+    width: 100%; max-width: 760px; display: flex; align-items: center; justify-content: space-between;
+    gap: 10px; margin-bottom: 14px;
+  }
+  .gem-box {
+    font-size: 22px; font-weight: 900; background: linear-gradient(#0ea5e9,#0369a1);
+    padding: 10px 18px; border-radius: 999px; box-shadow: 0 4px 0 rgba(0,0,0,.3);
+  }
+  .garage-title { font-size: clamp(22px,5vw,30px); font-weight: 900; margin: 4px 0 14px; }
+  .gacha-row { display: flex; flex-wrap: wrap; justify-content: center; margin-bottom: 10px; }
+  #car-grid {
+    width: 100%; max-width: 760px;
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    gap: 10px; margin-bottom: 14px;
+  }
+  .car-card {
+    background: #1f2937; border: 3px solid #374151; border-radius: 16px; padding: 10px;
+    cursor: pointer; transition: transform .1s, border-color .1s; position: relative;
+  }
+  .car-card:active { transform: scale(.97); }
+  .car-card.selected { border-color: #22c55e; box-shadow: 0 0 0 3px rgba(34,197,94,.35); }
+  .car-icon { font-size: 40px; line-height: 1; margin-bottom: 4px; }
+  .car-name { font-weight: 800; font-size: 15px; margin-bottom: 3px; }
+  .car-type { font-size: 12px; color: #cbd5e1; }
+  .car-stars { font-size: 13px; margin-top: 3px; }
+  .rarity-tag {
+    display:inline-block; font-size: 11px; font-weight:800; padding: 2px 8px; border-radius: 999px;
+    margin-top: 4px; color:#fff;
+  }
+  .selected-badge {
+    position:absolute; top:-8px; right:-8px; background:#22c55e; color:#fff; font-size:11px;
+    font-weight:800; padding:3px 8px; border-radius:999px; box-shadow:0 2px 6px rgba(0,0,0,.4);
+  }
+  .lvl-badge {
+    position:absolute; top:-8px; left:-8px; background:#f59e0b; color:#fff; font-size:11px;
+    font-weight:800; padding:3px 8px; border-radius:999px; box-shadow:0 2px 6px rgba(0,0,0,.4);
+  }
+  .palette { display:flex; flex-wrap:wrap; justify-content:center; gap:8px; margin: 6px 0 14px; }
+  .swatch { width: 34px; height: 34px; border-radius: 50%; border: 3px solid #fff; cursor: pointer; }
+  .swatch:active { transform: scale(.9); }
+  .section-label { font-size: 14px; color:#94a3b8; margin: 6px 0; }
+
+  /* ===== 레이스 ===== */
+  #screen-race { background: #052e16; padding: 0; }
+  #race-wrap { position: relative; width: 100%; height: 100%; display:flex; align-items:center; justify-content:center; }
+  canvas { background:#166534; max-width: 100%; max-height: 100%; display:block; }
+  #hud {
+    position:absolute; top:10px; left:10px; right:10px; display:flex; justify-content:space-between;
+    pointer-events:none; font-weight:900; text-shadow:0 2px 4px rgba(0,0,0,.6);
+  }
+  .hud-pill { background: rgba(0,0,0,.45); padding: 8px 14px; border-radius: 999px; font-size: 18px; }
+  #countdown {
+    position:absolute; top:50%; left:50%; transform:translate(-50%,-50%);
+    font-size: clamp(60px, 18vw, 140px); font-weight:900; color:#fde047;
+    text-shadow: 0 6px 0 #92400e, 0 0 30px #f59e0b; pointer-events:none;
+  }
+  #shortcut-hint {
+    position:absolute; top:16%; left:50%; transform:translateX(-50%);
+    background: rgba(250,204,21,.92); color:#7c2d12; font-weight:900; font-size: clamp(16px,4vw,24px);
+    padding:8px 20px; border-radius:999px; display:none; pointer-events:none;
+    box-shadow:0 4px 14px rgba(0,0,0,.4);
+  }
+  /* 터치 조작 버튼 */
+  #touch-controls {
+    position:absolute; bottom: 18px; left:0; right:0; display:flex; justify-content:space-between;
+    padding: 0 22px; pointer-events:none;
+  }
+  .tbtn {
+    width: 78px; height: 78px; border-radius: 50%; background: rgba(255,255,255,.18);
+    border: 3px solid rgba(255,255,255,.5); font-size: 34px; color:#fff; font-weight:900;
+    display:flex; align-items:center; justify-content:center; pointer-events:auto; cursor:pointer;
+  }
+  .tbtn:active { background: rgba(255,255,255,.4); }
+  .touch-right { display:flex; gap: 14px; }
+
+  /* ===== 결과 ===== */
+  #screen-result { background: radial-gradient(circle at 50% 30%, #713f12, #0f172a); }
+  .result-rank { font-size: clamp(50px,14vw,110px); font-weight:900; text-shadow:0 5px 0 #1e293b; margin-bottom:6px; }
+  .result-gem { font-size: 26px; font-weight:900; color:#38bdf8; margin: 12px 0; }
+
+  /* ===== 뽑기 연출 ===== */
+  #gacha-overlay {
+    position:absolute; inset:0; background: rgba(2,6,23,.92); display:none;
+    flex-direction:column; align-items:center; justify-content:center; z-index: 50; padding:20px;
+  }
+  #gacha-overlay.active { display:flex; }
+  .gacha-box { font-size: clamp(90px,26vw,180px); animation: shake .5s infinite; }
+  @keyframes shake {
+    0%,100%{ transform: rotate(-8deg) scale(1); }
+    50%{ transform: rotate(8deg) scale(1.08); }
+  }
+  .gacha-text { font-size: clamp(20px,5vw,30px); font-weight:900; margin-top: 16px; color:#fde047; }
+  #gacha-results { display:flex; flex-wrap:wrap; justify-content:center; gap:10px; max-width: 720px; }
+  .flash {
+    position:absolute; inset:0; background:#fff; opacity:0; pointer-events:none; z-index: 60;
+  }
+  .flash.go { animation: flashAnim .6s ease-out; }
+  @keyframes flashAnim { 0%{opacity:.9;} 100%{opacity:0;} }
+  .pop-card {
+    background:#1f2937; border:3px solid #374151; border-radius:16px; padding:12px 10px; min-width:130px;
+    animation: popIn .4s ease-out;
+  }
+  @keyframes popIn { 0%{ transform: scale(0) rotate(-20deg); opacity:0; } 100%{ transform: scale(1); opacity:1; } }
+  .new-tag { position:absolute; }
+</style>
+</head>
+<body>
+<div id="app">
+
+  <!-- ========== 메뉴 화면 ========== -->
+  <div id="screen-menu" class="screen active">
+    <div class="title">🏎️ 태영이의<br>레이싱 게임 🏎️</div>
+    <div class="subtitle">숨겨진 지름길을 찾아 1등을 노려라!</div>
+    <button class="btn btn-green" style="font-size:26px; padding:20px 40px;" onclick="goGarage()">▶ 게임 시작</button>
+    <div class="menu-hint">
+      🎮 <b>조작법</b><br>
+      방향키 <b>↑</b> 가속 · <b>↓</b> 브레이크 · <b>← →</b> 방향 바꾸기<br>
+      (휴대폰·태블릿은 화면 아래 버튼으로 조작해요)
+    </div>
+  </div>
+
+  <!-- ========== 차고 화면 ========== -->
+  <div id="screen-garage" class="screen">
+    <div class="topbar">
+      <button class="btn btn-gray" style="font-size:16px; padding:10px 16px;" onclick="showScreen('menu')">⟵ 뒤로</button>
+      <div class="garage-title">🔧 나의 차고</div>
+      <div class="gem-box">💎 <span id="gem-count">0</span></div>
+    </div>
+
+    <div class="gacha-row">
+      <button class="btn btn-purple" onclick="doGacha(1)">💎 뽑기 (50)</button>
+      <button class="btn btn-pink" onclick="doGacha(10)">💎 10연속 뽑기 (500)</button>
+    </div>
+
+    <div class="section-label">아래에서 탈 자동차를 골라요 (탭하면 선택!)</div>
+    <div id="car-grid"></div>
+
+    <div class="section-label">🎨 고른 자동차 색깔 바꾸기</div>
+    <div class="palette" id="palette"></div>
+
+    <button class="btn btn-green" style="font-size:24px; padding:18px 40px;" onclick="startRace()">🏁 이 차로 출발!</button>
+    <div style="height:24px;"></div>
+  </div>
+
+  <!-- ========== 레이스 화면 ========== -->
+  <div id="screen-race" class="screen">
+    <div id="race-wrap">
+      <canvas id="canvas" width="960" height="600"></canvas>
+      <div id="hud">
+        <div class="hud-pill">🏁 랩 <span id="lap-now">1</span>/<span id="lap-total">3</span></div>
+        <div class="hud-pill">순위 <span id="rank-now">1</span>/<span id="car-total">4</span></div>
+      </div>
+      <div id="shortcut-hint">⚡ 지름길! ⚡</div>
+      <div id="countdown"></div>
+      <div id="touch-controls">
+        <div class="tbtn" id="tbtn-left">◀</div>
+        <div class="touch-right">
+          <div class="tbtn" id="tbtn-brake">▼</div>
+          <div class="tbtn" id="tbtn-gas">▲</div>
+          <div class="tbtn" id="tbtn-right">▶</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========== 결과 화면 ========== -->
+  <div id="screen-result" class="screen">
+    <div class="result-rank" id="result-rank">🥇 1등!</div>
+    <div id="result-msg" style="font-size:22px; font-weight:800;"></div>
+    <div class="result-gem" id="result-gem">💎 +0 보석</div>
+    <div>
+      <button class="btn btn-green" onclick="startRace()">🔄 다시 하기</button>
+      <button class="btn btn-blue" onclick="goGarage()">🔧 차고로</button>
+    </div>
+  </div>
+
+  <!-- ========== 뽑기 연출 ========== -->
+  <div id="gacha-overlay">
+    <div id="gacha-stage">
+      <div class="gacha-box">🎁</div>
+      <div class="gacha-text">두구두구... 뭐가 나올까?</div>
+    </div>
+    <div id="gacha-results"></div>
+    <button class="btn btn-green" id="gacha-close" style="display:none; margin-top:20px;" onclick="closeGacha()">확인 ✓</button>
+  </div>
+  <div class="flash" id="flash"></div>
+
+</div>
+
+<script>
+/* =========================================================
+   태영이의 레이싱 게임 - 게임 로직
+   ========================================================= */
+
+// ---------- 자동차 데이터 정의 ----------
+const TYPE_INFO = {
+  standard:    { name: '스탠다드', spd: 0 },
+  performance: { name: '퍼포먼스', spd: 1 },
+  extreme:     { name: '익스트림', spd: 2 },
+};
+const RARITY_ORDER = ['common','rare','hero','legend','myth'];
+const RARITY_INFO = {
+  common: { name: '일반', stars: 1, spd: 0, tag: '#9ca3af', p: 50 },
+  rare:   { name: '희귀', stars: 2, spd: 1, tag: '#3b82f6', p: 28 },
+  hero:   { name: '영웅', stars: 3, spd: 2, tag: '#8b5cf6', p: 15 },
+  legend: { name: '전설', stars: 4, spd: 3, tag: '#f59e0b', p: 5.5 },
+  myth:   { name: '신화', stars: 5, spd: 4, tag: '#ef4444', p: 1.5 },
+};
+const TYPE_KEYS = ['standard','performance','extreme'];
+const TYPE_P = { standard: 50, performance: 35, extreme: 15 };
+
+const NAME_PRE = ['번개','불꽃','질풍','폭풍','그림자','무지개','드래곤','유령','천둥','로켓','태풍','칼바람'];
+const NAME_SUF = ['카','레이서','대시','킹','스타','제트','스피드','윙'];
+const CAR_COLORS = ['#ef4444','#f97316','#f59e0b','#eab308','#22c55e','#14b8a6',
+                    '#3b82f6','#6366f1','#a855f7','#ec4899','#ffffff','#111827'];
+
+// ---------- 저장/불러오기 ----------
+const SAVE_KEY = 'taeyoung_racing_save_v1';
+let game = { gems: 200, cars: [], selectedId: null, nextId: 1 };
+
+function saveGame() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(game)); } catch(e){} }
+function loadGame() {
+  try {
+    const raw = localStorage.getItem(SAVE_KEY);
+    if (raw) { game = JSON.parse(raw); }
+  } catch(e){}
+  if (!game.cars || game.cars.length === 0) {
+    // 처음 시작하면 기본 자동차 한 대 지급
+    const c = makeCar('standard','common');
+    c.name = '첫차 붕붕이';
+    c.color = '#3b82f6';
+    game.cars = [c];
+    game.selectedId = c.id;
+    game.gems = 200;
+    saveGame();
+  }
+  if (!game.selectedId && game.cars.length) game.selectedId = game.cars[0].id;
+}
+
+function makeCar(type, rarity) {
+  const pre = NAME_PRE[Math.floor(Math.random()*NAME_PRE.length)];
+  const suf = NAME_SUF[Math.floor(Math.random()*NAME_SUF.length)];
+  return {
+    id: game.nextId++,
+    type, rarity,
+    name: pre + suf,
+    color: CAR_COLORS[Math.floor(Math.random()*10)],
+    level: 1,
+  };
+}
+
+// 자동차 성능(최고 속도 등급) 계산
+function carPower(car) {
+  return TYPE_INFO[car.type].spd + RARITY_INFO[car.rarity].spd + (car.level-1);
+}
+function carMaxSpeed(car) { return 5.0 + carPower(car) * 0.32; }
+function carAccel(car)    { return 0.11 + carPower(car) * 0.006; }
+function getSelectedCar() { return game.cars.find(c => c.id === game.selectedId) || game.cars[0]; }
+
+// ---------- 화면 전환 ----------
+function showScreen(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById('screen-' + id).classList.add('active');
+}
+function goGarage() { renderGarage(); showScreen('garage'); }
+
+// ---------- 차고 렌더 ----------
+function renderGarage() {
+  document.getElementById('gem-count').textContent = game.gems;
+  const grid = document.getElementById('car-grid');
+  grid.innerHTML = '';
+  game.cars.forEach(car => {
+    const info = RARITY_INFO[car.rarity];
+    const card = document.createElement('div');
+    card.className = 'car-card' + (car.id === game.selectedId ? ' selected' : '');
+    card.onclick = () => { game.selectedId = car.id; saveGame(); renderGarage(); };
+    card.innerHTML = `
+      ${car.id === game.selectedId ? '<div class="selected-badge">선택됨</div>' : ''}
+      ${car.level > 1 ? `<div class="lvl-badge">Lv.${car.level}</div>` : ''}
+      <div class="car-icon" style="filter: drop-shadow(0 0 6px ${car.color});">🏎️</div>
+      <div class="car-name">${car.name}</div>
+      <div class="car-type">${TYPE_INFO[car.type].name}</div>
+      <div class="car-stars">${'⭐'.repeat(info.stars)}</div>
+      <span class="rarity-tag" style="background:${info.tag}">${info.name}</span>
+    `;
+    grid.appendChild(card);
+  });
+  // 색깔 팔레트
+  const pal = document.getElementById('palette');
+  pal.innerHTML = '';
+  const sel = getSelectedCar();
+  CAR_COLORS.forEach(col => {
+    const sw = document.createElement('div');
+    sw.className = 'swatch';
+    sw.style.background = col;
+    if (sel && sel.color === col) sw.style.outline = '3px solid #22c55e';
+    sw.onclick = () => { sel.color = col; saveGame(); renderGarage(); };
+    pal.appendChild(sw);
+  });
+}
+
+// ---------- 뽑기 ----------
+function rollRarity() {
+  let r = Math.random() * 100, acc = 0;
+  for (const k of RARITY_ORDER) { acc += RARITY_INFO[k].p; if (r < acc) return k; }
+  return 'common';
+}
+function rollType() {
+  let r = Math.random() * 100, acc = 0;
+  for (const k of TYPE_KEYS) { acc += TYPE_P[k]; if (r < acc) return k; }
+  return 'standard';
+}
+
+function doGacha(count) {
+  const cost = count === 10 ? 500 : 50;
+  if (game.gems < cost) {
+    alert('보석이 부족해요! 레이스에서 1등 해서 보석을 모아요 💎');
+    return;
+  }
+  game.gems -= cost;
+  const results = [];
+  let bestRarityIdx = 0;
+  for (let i = 0; i < count; i++) {
+    const rarity = rollRarity();
+    const type = rollType();
+    bestRarityIdx = Math.max(bestRarityIdx, RARITY_ORDER.indexOf(rarity));
+    // 이미 같은 종류+등급 차가 있으면 레벨업(조각 모으기)
+    const dup = game.cars.find(c => c.type === type && c.rarity === rarity);
+    if (dup) {
+      dup.level++;
+      results.push({ car: dup, isNew: false });
+    } else {
+      const car = makeCar(type, rarity);
+      game.cars.push(car);
+      results.push({ car, isNew: true });
+    }
+  }
+  saveGame();
+  playGachaAnim(results, bestRarityIdx);
+}
+
+function playGachaAnim(results, bestRarityIdx) {
+  const overlay = document.getElementById('gacha-overlay');
+  const stage = document.getElementById('gacha-stage');
+  const resultsBox = document.getElementById('gacha-results');
+  const closeBtn = document.getElementById('gacha-close');
+  stage.style.display = 'block';
+  resultsBox.innerHTML = '';
+  closeBtn.style.display = 'none';
+  overlay.classList.add('active');
+
+  // 1.3초 두구두구 후 결과 공개
+  setTimeout(() => {
+    stage.style.display = 'none';
+    // 전설(3) 이상이면 화면 번쩍!
+    if (bestRarityIdx >= 3) {
+      const flash = document.getElementById('flash');
+      flash.classList.remove('go'); void flash.offsetWidth; flash.classList.add('go');
+    }
+    results.forEach((r, idx) => {
+      setTimeout(() => {
+        const info = RARITY_INFO[r.car.rarity];
+        const card = document.createElement('div');
+        card.className = 'pop-card';
+        card.style.borderColor = info.tag;
+        card.innerHTML = `
+          <div class="car-icon" style="font-size:34px; filter:drop-shadow(0 0 6px ${r.car.color});">🏎️</div>
+          <div class="car-name">${r.car.name}</div>
+          <div class="car-type">${TYPE_INFO[r.car.type].name}</div>
+          <div class="car-stars">${'⭐'.repeat(info.stars)}</div>
+          <span class="rarity-tag" style="background:${info.tag}">${info.name}</span>
+          <div style="font-size:12px;font-weight:800;margin-top:4px;color:${r.isNew?'#22c55e':'#f59e0b'}">
+            ${r.isNew ? '✨ 새 자동차!' : `🔧 Lv.${r.car.level} 업!`}
+          </div>
+        `;
+        resultsBox.appendChild(card);
+      }, idx * 130);
+    });
+    setTimeout(() => { closeBtn.style.display = 'inline-block'; }, results.length * 130 + 200);
+  }, 1300);
+}
+
+function closeGacha() {
+  document.getElementById('gacha-overlay').classList.remove('active');
+  renderGarage();
+}
+
+/* =========================================================
+   레이싱 엔진
+   ========================================================= */
+const canvas = document.getElementById('canvas');
+const ctx = canvas.getContext('2d');
+const W = 960, H = 600;
+const cx = 480, cy = 300;
+const RX_OUT = 430, RY_OUT = 262;
+const RX_IN = 235, RY_IN = 120;
+const RX_MID = (RX_OUT + RX_IN) / 2, RY_MID = (RY_OUT + RY_IN) / 2;
+const TOTAL_LAPS = 3;
+
+// 지름길: 트랙 한가운데를 세로로 쭉 관통하는 '비밀' 통로 (아래 <-> 위 질러가기!)
+// 평소엔 흐릿하게 숨어 있다가, 가까이 가면 환하게 나타나요.
+const SHORTCUT = { x1: cx - 46, x2: cx + 46, yTop: cy - RY_OUT + 8, yBot: cy + RY_OUT - 8 };
+let shortcutRevealed = false;
+
+// 웨이포인트(AI 경로 + 진행도 계산용) - 시계방향
+const WPTS = [];
+const WPN = 24;
+for (let i = 0; i < WPN; i++) {
+  const a = (i / WPN) * Math.PI * 2;
+  WPTS.push({ x: cx + Math.cos(a) * RX_MID, y: cy + Math.sin(a) * RY_MID });
+}
+
+let cars = [];       // 레이스 참가 자동차들
+let player = null;
+let raceState = 'idle';  // idle, countdown, running, finished
+let countdownVal = 0;
+let keys = { up:false, down:false, left:false, right:false };
+let animId = null;
+
+// 점이 트랙(도로) 위에 있는지 판정
+function onRoad(x, y) {
+  const outer = ((x-cx)/RX_OUT)**2 + ((y-cy)/RY_OUT)**2;
+  const inner = ((x-cx)/RX_IN)**2 + ((y-cy)/RY_IN)**2;
+  if (outer <= 1 && inner >= 1) return true;          // 일반 도로(링)
+  // 지름길 통로
+  if (x >= SHORTCUT.x1 && x <= SHORTCUT.x2 && y >= SHORTCUT.yTop && y <= SHORTCUT.yBot
+      && outer <= 1) return true;
+  return false;
+}
+function inShortcut(x, y) {
+  return (x >= SHORTCUT.x1 && x <= SHORTCUT.x2 && y >= SHORTCUT.yTop && y <= SHORTCUT.yBot);
+}
+
+function angleOf(c) {
+  let a = Math.atan2(c.y - cy, c.x - cx);
+  if (a < 0) a += Math.PI*2;
+  return a; // 0 ~ 2π
+}
+
+function setupRace() {
+  cars = [];
+  const sel = getSelectedCar();
+  // 출발 위치: 결승선(오른쪽, 각도 0) 살짝 뒤에 4대 나란히
+  const startAngle = 0.12;
+  const lineup = [
+    { color: sel.color, isPlayer: true, maxSpd: carMaxSpeed(sel), accel: carAccel(sel) },
+    { color: '#e11d48', isPlayer: false, maxSpd: 5.35 + Math.random()*0.3 },
+    { color: '#059669', isPlayer: false, maxSpd: 5.25 + Math.random()*0.3 },
+    { color: '#7c3aed', isPlayer: false, maxSpd: 5.30 + Math.random()*0.3 },
+  ];
+  lineup.forEach((cfg, i) => {
+    const offset = (i - 1.5) * 34;   // 나란히 배치
+    const px = cx + Math.cos(startAngle) * (RX_MID + offset*0.0);
+    const py = cy + Math.sin(startAngle) * RY_MID + offset;
+    const c = {
+      x: cx + Math.cos(startAngle) * RX_MID,
+      y: cy + Math.sin(startAngle) * RY_MID + offset,
+      angle: Math.PI/2,          // 아래쪽(시계방향 진행)
+      speed: 0,
+      color: cfg.color,
+      isPlayer: cfg.isPlayer,
+      maxSpd: cfg.maxSpd,
+      accel: cfg.accel || 0.12,
+      lap: 0,
+      passedHalf: false,
+      prevA: startAngle,
+      wpi: 1,                    // AI 목표 웨이포인트
+      progress: 0,
+      finished: false,
+      finishRank: 0,
+    };
+    cars.push(c);
+    if (cfg.isPlayer) player = c;
+  });
+  raceState = 'countdown';
+  countdownVal = 3;
+  document.getElementById('lap-now').textContent = '1';
+  document.getElementById('lap-total').textContent = TOTAL_LAPS;
+  document.getElementById('car-total').textContent = cars.length;
+  runCountdown();
+}
+
+function runCountdown() {
+  const el = document.getElementById('countdown');
+  if (countdownVal > 0) {
+    el.textContent = countdownVal;
+    countdownVal--;
+    setTimeout(runCountdown, 800);
+  } else {
+    el.textContent = '출발!';
+    raceState = 'running';
+    setTimeout(() => { el.textContent = ''; }, 700);
+  }
+}
+
+function startRace() {
+  showScreen('race');
+  // 캔버스가 화면에 맞게 보이도록
+  resizeCanvas();
+  setupRace();
+  if (animId) cancelAnimationFrame(animId);
+  loop();
+}
+
+function updateCar(c) {
+  if (c.finished) return;
+  if (c.isPlayer) {
+    // 플레이어 조작
+    if (keys.up) c.speed += c.accel;
+    else if (keys.down) c.speed -= c.accel * 1.3;
+    else c.speed *= 0.985;                 // 관성
+    if (keys.left)  c.angle -= 0.045 * Math.min(1, Math.abs(c.speed)/1.5 + 0.2);
+    if (keys.right) c.angle += 0.045 * Math.min(1, Math.abs(c.speed)/1.5 + 0.2);
+  } else {
+    // AI: 목표 웨이포인트로 조향
+    const wp = WPTS[c.wpi];
+    const dx = wp.x - c.x, dy = wp.y - c.y;
+    const target = Math.atan2(dy, dx);
+    let diff = target - c.angle;
+    while (diff > Math.PI) diff -= Math.PI*2;
+    while (diff < -Math.PI) diff += Math.PI*2;
+    c.angle += Math.max(-0.05, Math.min(0.05, diff));
+    c.speed += c.accel || 0.12;
+    if (Math.hypot(dx, dy) < 55) c.wpi = (c.wpi + 1) % WPN;
+  }
+  // 최고 속도 제한
+  const maxS = c.maxSpd;
+  if (c.speed > maxS) c.speed = maxS;
+  if (c.speed < -2) c.speed = -2;
+
+  // 이동 예정 위치
+  const nx = c.x + Math.cos(c.angle) * c.speed;
+  const ny = c.y + Math.sin(c.angle) * c.speed;
+
+  if (onRoad(nx, ny)) {
+    c.x = nx; c.y = ny;
+  } else {
+    // 잔디/도로밖 => 느려짐, 살짝만 이동
+    c.speed *= 0.82;
+    c.x += Math.cos(c.angle) * c.speed * 0.5;
+    c.y += Math.sin(c.angle) * c.speed * 0.5;
+    if (c.speed > 2.2) c.speed = 2.2;
+  }
+
+  // 랩 판정 (각도 기반, 시계방향)
+  const a = angleOf(c);
+  // 절반 지점(아래쪽, π/2 부근) 통과 체크 — 지름길로 질러가도 여기만 지나면 랩 인정
+  if (a > Math.PI*0.35 && a < Math.PI*0.65) c.passedHalf = true;
+  // 결승선(각도 0/2π) 통과: 이전 각도가 크고(>1.5π) 지금 작으면(<0.5π)
+  if (c.prevA > Math.PI*1.5 && a < Math.PI*0.5 && c.passedHalf) {
+    c.lap++;
+    c.passedHalf = false;
+    if (c.lap >= TOTAL_LAPS && !c.finished) {
+      c.finished = true;
+      c.finishRank = cars.filter(o => o.finished).length; // 완주 순서
+    }
+  }
+  c.prevA = a;
+
+  // 진행도(순위 계산용): lap*2π + 현재 각도
+  c.progress = c.lap * Math.PI*2 + a;
+}
+
+function computeRanks() {
+  // 완주한 차는 finishRank, 나머지는 progress 순
+  const sorted = [...cars].sort((p, q) => {
+    if (p.finished && q.finished) return p.finishRank - q.finishRank;
+    if (p.finished) return -1;
+    if (q.finished) return 1;
+    return q.progress - p.progress;
+  });
+  sorted.forEach((c, i) => c.rank = i + 1);
+}
+
+function drawCar(c) {
+  ctx.save();
+  ctx.translate(c.x, c.y);
+  ctx.rotate(c.angle);
+  // 그림자
+  ctx.fillStyle = 'rgba(0,0,0,0.25)';
+  ctx.fillRect(-15, -9, 30, 18);
+  // 몸체
+  ctx.fillStyle = c.color;
+  ctx.strokeStyle = 'rgba(0,0,0,0.4)';
+  ctx.lineWidth = 2;
+  roundRect(ctx, -16, -10, 32, 20, 5);
+  ctx.fill(); ctx.stroke();
+  // 앞유리
+  ctx.fillStyle = 'rgba(255,255,255,0.7)';
+  roundRect(ctx, 2, -7, 8, 14, 3);
+  ctx.fill();
+  // 플레이어 표시
+  if (c.isPlayer) {
+    ctx.fillStyle = '#fde047';
+    ctx.beginPath();
+    ctx.moveTo(-4, -16); ctx.lineTo(4, -16); ctx.lineTo(0, -22); ctx.closePath();
+    ctx.fill();
+  }
+  ctx.restore();
+}
+function roundRect(ctx, x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x+r, y);
+  ctx.arcTo(x+w, y, x+w, y+h, r);
+  ctx.arcTo(x+w, y+h, x, y+h, r);
+  ctx.arcTo(x, y+h, x, y, r);
+  ctx.arcTo(x, y, x+w, y, r);
+  ctx.closePath();
+}
+
+function drawTrack() {
+  // 잔디 배경
+  ctx.fillStyle = '#166534';
+  ctx.fillRect(0, 0, W, H);
+  // 도로(바깥 타원)
+  ctx.fillStyle = '#334155';
+  ctx.beginPath();
+  ctx.ellipse(cx, cy, RX_OUT, RY_OUT, 0, 0, Math.PI*2);
+  ctx.fill();
+  // 안쪽 섬(잔디)
+  ctx.fillStyle = '#166534';
+  ctx.beginPath();
+  ctx.ellipse(cx, cy, RX_IN, RY_IN, 0, 0, Math.PI*2);
+  ctx.fill();
+  // 지름길 통로 (트랙 한가운데를 세로로 관통하는 비밀 통로!)
+  const sw = SHORTCUT.x2 - SHORTCUT.x1, sh = SHORTCUT.yBot - SHORTCUT.yTop;
+  if (shortcutRevealed) {
+    // 가까이 가면: 도로색 + 밝은 노란 테두리 + 세로 글자
+    ctx.fillStyle = '#3f4b5e';
+    ctx.fillRect(SHORTCUT.x1, SHORTCUT.yTop, sw, sh);
+    ctx.strokeStyle = '#facc15';
+    ctx.setLineDash([14, 10]); ctx.lineWidth = 5;
+    ctx.strokeRect(SHORTCUT.x1, SHORTCUT.yTop, sw, sh);
+    ctx.setLineDash([]);
+    ctx.save();
+    ctx.translate(cx, cy); ctx.rotate(-Math.PI/2);
+    ctx.fillStyle = 'rgba(250,204,21,0.95)';
+    ctx.font = 'bold 24px Malgun Gothic'; ctx.textAlign = 'center';
+    ctx.fillText('⚡ 비밀 지름길 ⚡', 0, 8);
+    ctx.restore();
+  } else {
+    // 평소엔: 아주 흐릿한 점선 윤곽만 (숨겨진 느낌)
+    ctx.strokeStyle = 'rgba(255,255,255,0.12)';
+    ctx.setLineDash([5, 13]); ctx.lineWidth = 2;
+    ctx.strokeRect(SHORTCUT.x1, SHORTCUT.yTop, sw, sh);
+    ctx.setLineDash([]);
+  }
+
+  // 도로 경계선 (흰 점선)
+  ctx.strokeStyle = 'rgba(255,255,255,0.5)';
+  ctx.lineWidth = 3; ctx.setLineDash([16, 14]);
+  ctx.beginPath(); ctx.ellipse(cx, cy, (RX_OUT+RX_IN)/2, (RY_OUT+RY_IN)/2, 0, 0, Math.PI*2); ctx.stroke();
+  ctx.setLineDash([]);
+
+  // 결승선(오른쪽, 각도 0) - 체크무늬
+  const fx = cx + RX_MID;
+  const half = (RX_OUT - RX_IN)/2 + 6;
+  ctx.save();
+  const sq = 10;
+  for (let i = 0; i < (RX_OUT-RX_IN)/sq + 1; i++) {
+    for (let j = 0; j < 2; j++) {
+      ctx.fillStyle = ((i+j)%2===0) ? '#fff' : '#111';
+      ctx.fillRect(cx + RX_IN + i*sq, cy - sq + j*sq, sq, sq);
+    }
+  }
+  ctx.restore();
+}
+
+function loop() {
+  if (raceState === 'running') {
+    cars.forEach(updateCar);
+  }
+  computeRanks();
+  // 렌더
+  drawTrack();
+  cars.forEach(drawCar);
+
+  // 지름길: 플레이어가 트랙 한가운데 근처에 오면 비밀 통로가 스르륵 나타나요!
+  shortcutRevealed = !!(player && Math.abs(player.x - cx) < 100
+      && player.y > SHORTCUT.yTop - 25 && player.y < SHORTCUT.yBot + 25);
+  // 지름길 힌트(통로 안에 들어왔을 때)
+  document.getElementById('shortcut-hint').style.display =
+    (player && inShortcut(player.x, player.y) && raceState==='running') ? 'block' : 'none';
+
+  // HUD
+  if (player) {
+    document.getElementById('lap-now').textContent = Math.min(player.lap + 1, TOTAL_LAPS);
+    document.getElementById('rank-now').textContent = player.rank;
+  }
+
+  // 플레이어 완주 시 결과
+  if (player && player.finished && raceState === 'running') {
+    raceState = 'finished';
+    setTimeout(showResult, 700);
+  }
+  animId = requestAnimationFrame(loop);
+}
+
+function showResult() {
+  computeRanks();
+  const rank = player.finishRank;
+  const rewards = { 1: 120, 2: 70, 3: 40, 4: 20 };
+  const gem = rewards[rank] || 20;
+  game.gems += gem;
+  saveGame();
+
+  const medals = { 1: '🥇 1등!', 2: '🥈 2등!', 3: '🥉 3등!', 4: '4등' };
+  const msgs = {
+    1: '와아! 최고예요! 지름길 짱! ⚡',
+    2: '아깝다! 조금만 더 빨리!',
+    3: '잘했어요! 다음엔 1등 가자!',
+    4: '괜찮아요! 좋은 차로 다시 도전! 💪',
+  };
+  document.getElementById('result-rank').textContent = medals[rank] || (rank+'등');
+  document.getElementById('result-msg').textContent = msgs[rank] || '';
+  document.getElementById('result-gem').textContent = '💎 +' + gem + ' 보석';
+  showScreen('result');
+}
+
+// ---------- 캔버스 크기 맞추기 ----------
+function resizeCanvas() {
+  const wrap = document.getElementById('race-wrap');
+  const scale = Math.min(wrap.clientWidth / W, wrap.clientHeight / H);
+  canvas.style.width = (W * scale) + 'px';
+  canvas.style.height = (H * scale) + 'px';
+}
+window.addEventListener('resize', () => { if (document.getElementById('screen-race').classList.contains('active')) resizeCanvas(); });
+
+// ---------- 키보드 조작 ----------
+window.addEventListener('keydown', e => {
+  if (['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' '].includes(e.key)) e.preventDefault();
+  if (e.key === 'ArrowUp') keys.up = true;
+  if (e.key === 'ArrowDown') keys.down = true;
+  if (e.key === 'ArrowLeft') keys.left = true;
+  if (e.key === 'ArrowRight') keys.right = true;
+});
+window.addEventListener('keyup', e => {
+  if (e.key === 'ArrowUp') keys.up = false;
+  if (e.key === 'ArrowDown') keys.down = false;
+  if (e.key === 'ArrowLeft') keys.left = false;
+  if (e.key === 'ArrowRight') keys.right = false;
+});
+
+// ---------- 터치 조작 ----------
+function bindTouch(id, prop) {
+  const el = document.getElementById(id);
+  const on = e => { e.preventDefault(); keys[prop] = true; };
+  const off = e => { e.preventDefault(); keys[prop] = false; };
+  el.addEventListener('touchstart', on, {passive:false});
+  el.addEventListener('touchend', off, {passive:false});
+  el.addEventListener('touchcancel', off, {passive:false});
+  el.addEventListener('mousedown', on);
+  el.addEventListener('mouseup', off);
+  el.addEventListener('mouseleave', off);
+}
+bindTouch('tbtn-gas', 'up');
+bindTouch('tbtn-brake', 'down');
+bindTouch('tbtn-left', 'left');
+bindTouch('tbtn-right', 'right');
+
+// ---------- 시작 ----------
+loadGame();
+</script>
+</body>
+</html>
